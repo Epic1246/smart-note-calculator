@@ -6,8 +6,8 @@
 
 **A tactile, sunlit-desk calculator where every number carries its story.**
 
-[![Latest Release](https://img.shields.io/github/v/release/Cres246/smart-note-calculator?style=flat-square&color=2E7D32&label=)](https://github.com/Cres246/smart-note-calculator/releases/latest)
-[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/Cres246/smart-note-calculator/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/Epic1246/smart-note-calculator?style=flat-square&color=2E7D32&label=)](https://github.com/Epic1246/smart-note-calculator/releases/latest)
+[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/Epic1246/smart-note-calculator/releases/latest)
 
 <p>
   <a href="#privacy-first">
@@ -15,14 +15,14 @@
   </a>
 </p>
 
-<a href="https://github.com/Cres246/smart-note-calculator/releases/latest/download/SmartNoteCalculator.apk">
+<a href="https://github.com/Epic1246/smart-note-calculator/releases/latest/download/SmartNoteCalculator.apk">
   <img src="https://img.shields.io/badge/DOWNLOAD_APK-Latest_Release-2E7D32?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest Smart Note Calculator APK" height="64" />
 </a>
 
 <br/>
 <br/>
 
-<sub><a href="https://github.com/Cres246/smart-note-calculator/releases/latest">Latest Release (Signed APK &amp; Source Code ZIP)</a></sub>
+<sub><a href="https://github.com/Epic1246/smart-note-calculator/releases/latest">Latest Release (Signed APK &amp; Source Code ZIP)</a></sub>
 
 </div>
 
@@ -31,9 +31,9 @@
 ## Screenshots
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/Cres246/smart-note-calculator/main/docs/screenshots/calculator-notes.jpg"><img src="docs/screenshots/calculator-notes.jpg" width="32%" alt="Calculator — Write notes on numbers" /></a>
-  <a href="https://raw.githubusercontent.com/Cres246/smart-note-calculator/main/docs/screenshots/history-ledger.jpg"><img src="docs/screenshots/history-ledger.jpg" width="32%" alt="History Ledger — Every calculation, saved" /></a>
-  <a href="https://raw.githubusercontent.com/Cres246/smart-note-calculator/main/docs/screenshots/math-notebook.jpg"><img src="docs/screenshots/math-notebook.jpg" width="32%" alt="Math Notebook — Solve ratios in seconds" /></a>
+  <a href="https://raw.githubusercontent.com/Epic1246/smart-note-calculator/main/docs/screenshots/calculator-notes.jpg"><img src="docs/screenshots/calculator-notes.jpg" width="32%" alt="Calculator — Write notes on numbers" /></a>
+  <a href="https://raw.githubusercontent.com/Epic1246/smart-note-calculator/main/docs/screenshots/history-ledger.jpg"><img src="docs/screenshots/history-ledger.jpg" width="32%" alt="History Ledger — Every calculation, saved" /></a>
+  <a href="https://raw.githubusercontent.com/Epic1246/smart-note-calculator/main/docs/screenshots/math-notebook.jpg"><img src="docs/screenshots/math-notebook.jpg" width="32%" alt="Math Notebook — Solve ratios in seconds" /></a>
 </p>
 
 <p align="center">
@@ -56,15 +56,20 @@
 
 - **Exact Arithmetic:** Hybrid `BigRational` + 64-digit `BigDecimal` engine—zero rounding drift across fractions, percentages, powers, and scientific functions.
 - **120Hz Smoothness:** Zero-recomposition Jetpack Compose keypad, pre-warmed full-res `drawable-nodpi` WebP assets, off-main-thread haptics, SQL-windowed pagination + 4,096-entry LRU cache for 10,000+ notes, and a `<1 ms` O(1) offline categorizer.
-- **Hardened &amp; Offline:** Atomic Room transactions, 10 JVM unit test suites, R8 Full Mode, zero network permissions, and Android 15/16 16 KB page-size alignment.
+- **Hardened &amp; Offline:** Atomic Room transactions, 11 JVM unit test suites, R8 Full Mode, zero network permissions, and Android 15/16 16 KB page-size alignment.
 
 ---
 
 ## Build
 
+Requires **JDK 21** and the **Android SDK** (Compile SDK 36).
+
 ```bash
 ./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ./gradlew :app:assembleRelease
 ```
+
+> Locally, `:app:assembleRelease` produces an unsigned R8 Full Mode APK unless the signing environment variables in [docs/RELEASE_BUILD.md](docs/RELEASE_BUILD.md) are configured.
 
 [Architecture](docs/ARCHITECTURE.md) · [Design System](docs/DESIGN_SYSTEM.md) · [Release &amp; Signing](docs/RELEASE_BUILD.md) · [Changelog](docs/CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [License (GPLv3)](LICENSE)

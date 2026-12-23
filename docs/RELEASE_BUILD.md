@@ -20,7 +20,7 @@
 
 ## Local Build & Verification
 
-Run the full JVM unit test suite (9 test classes covering exact math, input reducer, desk calculators, categorizer, JSON/text codecs, history aggregation, and transactional repository logic):
+Run the full JVM unit test suite (11 test classes covering exact math, input reducer, ViewModel flows, locale resources, desk calculators, categorizer, JSON/text codecs, history aggregation, and transactional repository logic):
 
 ```bash
 ./gradlew :app:testDebugUnitTest

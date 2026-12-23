@@ -1,6 +1,6 @@
 # Smart Note Calculator — Yapay Zeka Ajanı Geliştirme Kılavuzu (`AGENTS.md`)
 
-Bu doküman, **`Cres246/smart-note-calculator`** (`com.notecalculator`) projesinde çalışan yapay zeka ajanları için temel derleme ve geliştirme kurallarını tanımlar. Mimari, tasarım sistemi ve sürüm detayları için [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [docs/RELEASE_BUILD.md](docs/RELEASE_BUILD.md) ve [CONTRIBUTING.md](CONTRIBUTING.md) dosyalarına başvurun.
+Bu doküman, **`Epic1246/smart-note-calculator`** (`com.notecalculator`) projesinde çalışan yapay zeka ajanları için temel derleme ve geliştirme kurallarını tanımlar. Mimari, tasarım sistemi ve sürüm detayları için [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), [docs/RELEASE_BUILD.md](docs/RELEASE_BUILD.md) ve [CONTRIBUTING.md](CONTRIBUTING.md) dosyalarına başvurun.
 
 ## Temel Kurallar
 
