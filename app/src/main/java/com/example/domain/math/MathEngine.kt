@@ -88,8 +88,10 @@ object MathEngine {
             }
         } catch (_: DivideByZeroException) {
             EvalResult.Error("Sıfıra bölünemez")
+        } catch (_: OutOfDomainException) {
+            EvalResult.Error("Tanım aralığı dışı", MathErrorCode.OUT_OF_DOMAIN)
         } catch (_: DomainException) {
-            EvalResult.Error("Tanımsız işlem")
+            EvalResult.Error("Tanımsız işlem", MathErrorCode.DOMAIN_ERROR)
         } catch (_: OverflowException) {
             EvalResult.Error("Sayı sınırı aşıldı")
         } catch (e: MathSyntaxException) {
@@ -660,7 +662,7 @@ object MathEngine {
 
     private fun sqrtBigDecimal64(x: BigDecimal): BigDecimal {
         val cmp = x.compareTo(BigDecimal.ZERO)
-        if (cmp < 0) throw DomainException()
+        if (cmp < 0) throw OutOfDomainException()
         if (cmp == 0) return BigDecimal.ZERO
         val dbl = x.toDouble()
         var guess = if (dbl.isFinite() && dbl > 0.0) {
@@ -681,7 +683,7 @@ object MathEngine {
     private fun sqrtVal(v: CalcVal): CalcVal {
         val bd = v.toDecimal()
         val cmp = bd.compareTo(BigDecimal.ZERO)
-        if (cmp < 0) throw DomainException()
+        if (cmp < 0) throw OutOfDomainException()
         if (cmp == 0) return CalcVal.ZERO
         val res = sqrtBigDecimal64(bd)
         checkFiniteBounds(res)
@@ -809,7 +811,7 @@ object MathEngine {
                 val mag = powVals(absVal(base), expVal)
                 return if (rExp.num.testBit(0)) mag.negate() else mag
             }
-            throw DomainException()
+            throw OutOfDomainException()
         }
         val dBase = bdBase.toDouble()
         val dExp = bdExp.toDouble()
@@ -843,7 +845,7 @@ object MathEngine {
                 val mag = nthRootVals(indexVal, absVal(radicand))
                 return mag.negate()
             }
-            throw DomainException()
+            throw OutOfDomainException()
         }
         val invIndex = reciprocalVal(indexVal)
         return powVals(radicand, invIndex)
@@ -864,11 +866,11 @@ object MathEngine {
     private fun factorialVal(v: CalcVal): CalcVal {
         val bd = v.toDecimal().stripTrailingZeros()
         if (bd.compareTo(BigDecimal.ZERO) < 0) {
-            if (bd.scale() <= 0) throw DomainException() // negative integers are poles of Gamma
+            if (bd.scale() <= 0) throw OutOfDomainException() // negative integers are poles of Gamma
         }
         val intN = exactIntOrNull(v, maxAbs = 3250L)
         if (intN != null) {
-            if (intN < 0L) throw DomainException()
+            if (intN < 0L) throw OutOfDomainException()
             if (intN > 3248L) throw OverflowException()
             if (intN <= 1L) return CalcVal.ofRational(BigRational.ONE)
             var acc = BigInteger.ONE
@@ -891,7 +893,7 @@ object MathEngine {
     private fun lanczosGamma(z: Double): Double {
         if (z < 0.5) {
             val s = sin(Math.PI * z)
-            if (abs(s) < 1e-15) throw DomainException()
+            if (abs(s) < 1e-15) throw OutOfDomainException()
             return Math.PI / (s * lanczosGamma(1.0 - z))
         }
         val coeffs = doubleArrayOf(
@@ -944,7 +946,7 @@ object MathEngine {
                 powVals(CalcVal.ofRational(BigRational.of(BigInteger.valueOf(2L), BigInteger.ONE)!!), arg)
             }
             MathFunc.LN -> {
-                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw DomainException()
+                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw OutOfDomainException()
                 if (bd.compareTo(BigDecimal.ONE) == 0) return CalcVal.ZERO
                 if (bd.subtract(E_BD).abs().compareTo(BigDecimal("1E-14")) < 0) {
                     return CalcVal.ofRational(BigRational.ONE)
@@ -952,7 +954,7 @@ object MathEngine {
                 fromDoubleSafe(lnPositiveDouble(bd), snapNearZero = false, snapNearInt = true)
             }
             MathFunc.LOG10 -> {
-                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw DomainException()
+                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw OutOfDomainException()
                 if (bd.compareTo(BigDecimal.ONE) == 0) return CalcVal.ZERO
                 // Exact integer power of 10 check (e.g. log(1000) = 3, log(0.01) = -2)
                 val clean = bd.stripTrailingZeros()
@@ -962,7 +964,7 @@ object MathEngine {
                 fromDoubleSafe(log10PositiveDouble(bd), snapNearZero = false, snapNearInt = true)
             }
             MathFunc.LOG2 -> {
-                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw DomainException()
+                if (bd.compareTo(BigDecimal.ZERO) <= 0) throw OutOfDomainException()
                 if (bd.compareTo(BigDecimal.ONE) == 0) return CalcVal.ZERO
                 // Exact integer power of 2 check (e.g. log2(1024) = 10, log2(0.125) = -3, log2(2^500) = 500)
                 exactPowerOfTwoExponentOrNull(bd)?.let { exp2 ->
@@ -977,7 +979,7 @@ object MathEngine {
             MathFunc.TAN -> evalTrig(bd, angleMode, isSin = false, isCos = false)
             MathFunc.ASIN -> {
                 val d = bd.toDouble()
-                if (!d.isFinite() || d < -1.0 || d > 1.0) throw DomainException()
+                if (!d.isFinite() || d < -1.0 || d > 1.0) throw OutOfDomainException()
                 if (d == 0.0) return CalcVal.ZERO
                 val rad = asin(d)
                 val out = if (angleMode == AngleMode.DEG) Math.toDegrees(rad) else rad
@@ -985,7 +987,7 @@ object MathEngine {
             }
             MathFunc.ACOS -> {
                 val d = bd.toDouble()
-                if (!d.isFinite() || d < -1.0 || d > 1.0) throw DomainException()
+                if (!d.isFinite() || d < -1.0 || d > 1.0) throw OutOfDomainException()
                 if (d == 1.0) return CalcVal.ZERO
                 val rad = acos(d)
                 val out = if (angleMode == AngleMode.DEG) Math.toDegrees(rad) else rad
@@ -1046,7 +1048,7 @@ object MathEngine {
             }
             MathFunc.ACOSH -> {
                 val cmp1 = bd.compareTo(BigDecimal.ONE)
-                if (cmp1 < 0) throw DomainException()
+                if (cmp1 < 0) throw OutOfDomainException()
                 if (cmp1 == 0) return CalcVal.ZERO
                 val d = bd.toDouble()
                 if (!d.isFinite() || d > 1e150) {
@@ -1056,7 +1058,7 @@ object MathEngine {
             }
             MathFunc.ATANH -> {
                 val d = bd.toDouble()
-                if (!d.isFinite() || d <= -1.0 || d >= 1.0) throw DomainException()
+                if (!d.isFinite() || d <= -1.0 || d >= 1.0) throw OutOfDomainException()
                 if (d == 0.0) return CalcVal.ZERO
                 fromDoubleSafe(atanh(d), snapNearZero = false)
             }
@@ -1161,6 +1163,7 @@ object MathEngine {
 
     private class DivideByZeroException : RuntimeException()
     private class DomainException : RuntimeException()
+    private class OutOfDomainException : RuntimeException()
     private class OverflowException : RuntimeException()
     private class MathSyntaxException(msg: String) : RuntimeException(msg)
 

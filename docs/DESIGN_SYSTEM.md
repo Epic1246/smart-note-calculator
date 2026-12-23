@@ -25,7 +25,7 @@ Three physical surfaces share a continuous 2D oak desk (`img_desk_light_oak.jpg`
   - Row 4: `1` | `2` | `3` | `+`
   - Row 5: `±` | `0` | `.` | `=`
   - `⌫` stays anchored to the bottom-right corner of the LCD display (with an extended right-edge touch zone) to keep the 4×5 grid symmetrical.
-- **3D Coin-Flip Scientific Mode:** Swiping horizontally across the keypad flips all 20 circular keys in-place using staggered 3D coin-flip physics (`560 ms` wave, parabolic lift, dynamic shadow, and rim shading). Toggling `2nd` or `hyp` latches the active key in a naturally depressed shaded state and flips only the keys whose function changes.
+- **3D Coin-Flip Scientific Mode:** Swiping horizontally across the keypad flips all 20 circular keys in-place using staggered 3D coin-flip physics (`560 ms` wave, parabolic lift, dynamic shadow, and rim shading). Toggling `2nd` or `hyp` depresses the active key in a shaded state and flips only the keys whose function changes; once a `2nd` or `hyp` function is pressed, the consumed modifier(s) automatically reset to default.
 - **Tactile Feedback & Optional Fingertip Overlay:** Rapid `30 ms` key depression with crisp spring return (`stiffness = 2200`, `dampingRatio = 0.84`), off-main-thread hardware vibration (`34 ms` standard / `88 ms` emphasis), and an optional toggleable fingertip overlay (`FingertipPressOverlay`).
 
 ---

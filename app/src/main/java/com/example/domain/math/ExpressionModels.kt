@@ -31,6 +31,9 @@ enum class MathOp(
     CUBE("³", isPostfix = true),
     RECIPROCAL("⁻¹", isPostfix = true);
 
+    val usesSecondMode: Boolean
+        get() = this == CUBE || this == NTH_ROOT
+
     companion object {
         fun fromSymbol(symbol: String): MathOp? = when (symbol) {
             "+" -> ADD
@@ -91,6 +94,18 @@ enum class MathFunc(val symbol: String) {
     EXP("e^"),
     POW10("10^"),
     POW2("2^");
+
+    val usesSecondMode: Boolean
+        get() = when (this) {
+            CBRT, ASIN, ACOS, ATAN, ASINH, ACOSH, ATANH, EXP, POW10, FLOOR, LOG2, POW2 -> true
+            else -> false
+        }
+
+    val usesHypMode: Boolean
+        get() = when (this) {
+            SINH, COSH, TANH, ASINH, ACOSH, ATANH -> true
+            else -> false
+        }
 
     companion object {
         fun fromName(name: String): MathFunc? = when (name) {
@@ -185,6 +200,7 @@ enum class MathErrorCode {
     DIVIDE_BY_ZERO,
     OVERFLOW,
     DOMAIN_ERROR,
+    OUT_OF_DOMAIN,
     INVALID_EXPRESSION,
     MISSING_VALUE,
     INVALID_PARENTHESIS,
@@ -218,6 +234,7 @@ sealed class EvalResult {
                 "Sıfıra bölünemez" -> MathErrorCode.DIVIDE_BY_ZERO
                 "Sayı sınırı aşıldı" -> MathErrorCode.OVERFLOW
                 "Tanımsız işlem" -> MathErrorCode.DOMAIN_ERROR
+                "Tanım aralığı dışı" -> MathErrorCode.OUT_OF_DOMAIN
                 "Eksik değer" -> MathErrorCode.MISSING_VALUE
                 "Hatalı parantez" -> MathErrorCode.INVALID_PARENTHESIS
                 "Çok fazla iç içe parantez" -> MathErrorCode.TOO_MANY_NESTED_PARENS

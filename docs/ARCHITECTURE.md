@@ -13,7 +13,7 @@ Smart Note Calculator is an offline-first Android application built with **Kotli
   - Values carry an `isApproximate` flag so cancellation noise cleanup snaps proven rounding residue without erasing legitimate 62–64 digit differences or tiny non-zero values like `e^(-35)` or `sin(1E-15 rad)`.
   - `^0.5` and `^(1/3)` route directly to 64-digit Newton-Raphson `sqrt` and `cbrt`.
   - `RAD` trigonometry applies 64-digit `2π` range reduction; `ln`, `log₁₀`, `log₂`, `eˣ`, `xʸ`, and hyperbolic functions use overflow/underflow-free decomposition up to `|exp| ≤ 9999`.
-- **Safety Bounds:** Maximum parenthesis nesting `64`, parser recursion depth `96` (prevents `StackOverflowError` on deep unary chains), zero-scale normalization, and explicit domain error reporting (`MathErrorCode.DOMAIN_ERROR`).
+- **Safety Bounds:** Maximum parenthesis nesting `64`, parser recursion depth `96` (prevents `StackOverflowError` on deep unary chains), zero-scale normalization, and distinct undefined-operation (`MathErrorCode.DOMAIN_ERROR`) vs. out-of-domain (`MathErrorCode.OUT_OF_DOMAIN`) error reporting.
 
 ### Canonical Number Invariant (`NumberFormatter.kt`)
 - Internal number tokens (`NumberToken.rawValue`) and persisted history results (`HistoryEntity.canonicalResult`) ALWAYS use pure dot-decimal notation (`12500.75`, optional leading `-` or scientific `E`).

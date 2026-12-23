@@ -46,7 +46,7 @@ class CalculatorInputReducerTest {
             val outcome = CalculatorInputReducer.onEquals(state, ::nextId)
             when (outcome) {
                 is CalculatorInputReducer.EqualsOutcome.Evaluated -> state = outcome.newState
-                is CalculatorInputReducer.EqualsOutcome.Failed -> state = state.copy(liveResult = outcome.error)
+                is CalculatorInputReducer.EqualsOutcome.Failed -> state = outcome.newState
                 CalculatorInputReducer.EqualsOutcome.Ignored -> Unit
             }
             return outcome
@@ -456,7 +456,7 @@ class CalculatorInputReducerTest {
                 "=" -> {
                     when (val out = CalculatorInputReducer.onEquals(state, gen)) {
                         is CalculatorInputReducer.EqualsOutcome.Evaluated -> state = out.newState
-                        is CalculatorInputReducer.EqualsOutcome.Failed -> state = state.copy(liveResult = out.error)
+                        is CalculatorInputReducer.EqualsOutcome.Failed -> state = out.newState
                         CalculatorInputReducer.EqualsOutcome.Ignored -> Unit
                     }
                 }
@@ -647,11 +647,15 @@ class CalculatorInputReducerTest {
         assertEquals(sPost.tokens.size, decoded.size)
         assertTrue(decoded.last() is ExprToken.ConstantToken)
 
-        // Pressing C resets angle mode back to default DEG so RAD never stays stuck active
-        val cleared = CalculatorInputReducer.onClearAll()
-        assertTrue(cleared.tokens.isEmpty())
-        assertEquals(com.example.domain.math.AngleMode.DEG, cleared.angleMode)
-        assertEquals(EvalResult.Empty, cleared.liveResult)
+        // onClearAll defaults to DEG when omitted and preserves RAD when passed
+        val clearedDefault = CalculatorInputReducer.onClearAll()
+        assertTrue(clearedDefault.tokens.isEmpty())
+        assertEquals(com.example.domain.math.AngleMode.DEG, clearedDefault.angleMode)
+        assertEquals(EvalResult.Empty, clearedDefault.liveResult)
+
+        val clearedRad = CalculatorInputReducer.onClearAll(com.example.domain.math.AngleMode.RAD)
+        assertTrue(clearedRad.tokens.isEmpty())
+        assertEquals(com.example.domain.math.AngleMode.RAD, clearedRad.angleMode)
 
         // Pressing ± in RAD mode MUST preserve AngleMode.RAD (never silently reset to DEG)
         var sRad = CalculatorInputReducer.setAngleMode(CalculatorInputReducer.State(), com.example.domain.math.AngleMode.RAD)
@@ -660,6 +664,176 @@ class CalculatorInputReducerTest {
         sRad = CalculatorInputReducer.onToggleSign(sRad, gen)
         assertEquals(com.example.domain.math.AngleMode.RAD, sRad.angleMode)
         assertTrue((sRad.liveResult as EvalResult.Success).value.toDouble() in -0.85..-0.83)
+    }
+
+    @Test
+    fun onEqualsAutoBalancesUnclosedParensInSnapshotAndRejectsEmptyParens() {
+        var nextId = 3000L
+        val gen = { nextId++ }
+
+        // sin(30 + '=' -> 0.5 and snapshotTokens balanced as sin(30)
+        var s1 = CalculatorInputReducer.State()
+        s1 = CalculatorInputReducer.onFunction(s1, com.example.domain.math.MathFunc.SIN, gen)
+        s1 = CalculatorInputReducer.onDigit(s1, "3", gen)
+        s1 = CalculatorInputReducer.onDigit(s1, "0", gen)
+        val out1 = CalculatorInputReducer.onEquals(s1, gen)
+        assertTrue("Expected Evaluated for sin(30, got $out1", out1 is CalculatorInputReducer.EqualsOutcome.Evaluated)
+        val eval1 = out1 as CalculatorInputReducer.EqualsOutcome.Evaluated
+        assertEquals("0.5", eval1.evalResult.canonical)
+        assertEquals("sin(30)", MathEngine.buildExpressionPreview(eval1.snapshotTokens))
+        val resTok1 = eval1.newState.tokens.single() as ExprToken.NumberToken
+        assertEquals("Sonuç: sin(30)", resTok1.detailNote)
+
+        // √(144 + 25 + '=' -> 13 and snapshotTokens balanced as √(144 + 25)
+        var s2 = CalculatorInputReducer.State()
+        s2 = CalculatorInputReducer.onFunction(s2, com.example.domain.math.MathFunc.SQRT, gen)
+        for (d in "144") s2 = CalculatorInputReducer.onDigit(s2, d.toString(), gen)
+        s2 = CalculatorInputReducer.onOperator(s2, MathOp.ADD, gen)
+        for (d in "25") s2 = CalculatorInputReducer.onDigit(s2, d.toString(), gen)
+        val eval2 = CalculatorInputReducer.onEquals(s2, gen) as CalculatorInputReducer.EqualsOutcome.Evaluated
+        assertEquals("13", eval2.evalResult.canonical)
+        assertEquals("√(144 + 25)", MathEngine.buildExpressionPreview(eval2.snapshotTokens))
+
+        // Nested unclosed parens: sin(cos(0 + '=' -> balanced as sin(cos(0))
+        var sNested = CalculatorInputReducer.State()
+        sNested = CalculatorInputReducer.onFunction(sNested, com.example.domain.math.MathFunc.SIN, gen)
+        sNested = CalculatorInputReducer.onFunction(sNested, com.example.domain.math.MathFunc.COS, gen)
+        sNested = CalculatorInputReducer.onDigit(sNested, "0", gen)
+        val evalNested = CalculatorInputReducer.onEquals(sNested, gen) as CalculatorInputReducer.EqualsOutcome.Evaluated
+        assertEquals("sin(cos(0))", MathEngine.buildExpressionPreview(evalNested.snapshotTokens))
+
+        // Empty open paren: sin( + '=' MUST fail
+        var sEmpty = CalculatorInputReducer.State()
+        sEmpty = CalculatorInputReducer.onFunction(sEmpty, com.example.domain.math.MathFunc.SIN, gen)
+        val outEmpty = CalculatorInputReducer.onEquals(sEmpty, gen)
+        assertTrue("Expected Failed for sin(, got $outEmpty", outEmpty is CalculatorInputReducer.EqualsOutcome.Failed)
+
+        // Empty open paren after number: 60cos( + '=' MUST fail
+        var sEmptyAfterNum = CalculatorInputReducer.State()
+        sEmptyAfterNum = CalculatorInputReducer.onDigit(sEmptyAfterNum, "6", gen)
+        sEmptyAfterNum = CalculatorInputReducer.onDigit(sEmptyAfterNum, "0", gen)
+        sEmptyAfterNum = CalculatorInputReducer.onFunction(sEmptyAfterNum, com.example.domain.math.MathFunc.COS, gen)
+        val outEmptyAfterNum = CalculatorInputReducer.onEquals(sEmptyAfterNum, gen)
+        assertTrue("Expected Failed for 60cos(, got $outEmptyAfterNum", outEmptyAfterNum is CalculatorInputReducer.EqualsOutcome.Failed)
+    }
+
+    @Test
+    fun errorRecoveryResetsOnFreshInputWhilePreservingBackspaceAndLiveMidTyping() {
+        var nextId = 4000L
+        val gen = { nextId++ }
+
+        fun failedAsin2State(): CalculatorInputReducer.State {
+            var s = CalculatorInputReducer.State()
+            s = CalculatorInputReducer.onFunction(s, com.example.domain.math.MathFunc.ASIN, gen)
+            s = CalculatorInputReducer.onDigit(s, "2", gen)
+            s = CalculatorInputReducer.onParenthesis(s, gen)
+            val failed = CalculatorInputReducer.onEquals(s, gen) as CalculatorInputReducer.EqualsOutcome.Failed
+            assertEquals(com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN, failed.error.code)
+            return failed.newState
+        }
+
+        // 1) After sin⁻¹(2) = -> pressing 5 clears error and leaves only 5
+        val afterDigit = CalculatorInputReducer.onDigit(failedAsin2State(), "5", gen)
+        assertEquals(1, afterDigit.tokens.size)
+        assertEquals("5", (afterDigit.liveResult as EvalResult.Success).canonical)
+        assertFalse(afterDigit.justFailedEquals)
+
+        // 2) After sin⁻¹(2) = -> '.', 'π', '√', '(', and 'Ans' all start fresh cleanly
+        val afterDot = CalculatorInputReducer.onDecimalPoint(failedAsin2State(), gen)
+        assertEquals("0.", (afterDot.tokens.single() as ExprToken.NumberToken).rawValue)
+
+        val afterConst = CalculatorInputReducer.onConstant(failedAsin2State(), com.example.domain.math.MathConst.PI, gen)
+        assertTrue(afterConst.tokens.single() is ExprToken.ConstantToken)
+
+        val afterFunc = CalculatorInputReducer.onFunction(failedAsin2State(), com.example.domain.math.MathFunc.SQRT, gen)
+        assertEquals(2, afterFunc.tokens.size)
+        assertEquals(com.example.domain.math.MathFunc.SQRT, (afterFunc.tokens[0] as ExprToken.FunctionToken).func)
+
+        val afterParen = CalculatorInputReducer.onParenthesis(failedAsin2State(), gen)
+        assertTrue(afterParen.tokens.single() is ExprToken.ParenToken && (afterParen.tokens.single() as ExprToken.ParenToken).isOpen)
+
+        val afterAns = CalculatorInputReducer.onInsertScientificNumber(failedAsin2State(), "42", nextId = gen)
+        assertEquals("42", (afterAns.liveResult as EvalResult.Success).canonical)
+
+        // 3) After sin⁻¹(2) = -> Backspace deletes ')' so user can fix '2' to '0.5' -> 30°
+        var editable = CalculatorInputReducer.onBackspace(failedAsin2State())
+        assertFalse(editable.justFailedEquals)
+        assertEquals(3, editable.tokens.size) // sin⁻¹, (, 2
+        editable = CalculatorInputReducer.onBackspace(editable) // sin⁻¹, (
+        editable = CalculatorInputReducer.onDigit(editable, "0", gen)
+        editable = CalculatorInputReducer.onDecimalPoint(editable, gen)
+        editable = CalculatorInputReducer.onDigit(editable, "5", gen)
+        assertEquals("30", (editable.liveResult as EvalResult.Success).canonical)
+
+        // 4) Live sealed closed error sin⁻¹(2) (even before pressing '=') recovers cleanly on '5'
+        var sLiveClosed = CalculatorInputReducer.State()
+        sLiveClosed = CalculatorInputReducer.onFunction(sLiveClosed, com.example.domain.math.MathFunc.ASIN, gen)
+        sLiveClosed = CalculatorInputReducer.onDigit(sLiveClosed, "2", gen)
+        sLiveClosed = CalculatorInputReducer.onParenthesis(sLiveClosed, gen)
+        assertTrue(sLiveClosed.liveResult is EvalResult.Error)
+        val afterLiveReset = CalculatorInputReducer.onDigit(sLiveClosed, "5", gen)
+        assertEquals(1, afterLiveReset.tokens.size)
+        assertEquals("5", (afterLiveReset.liveResult as EvalResult.Success).canonical)
+
+        // 5) CRITICAL: Transient live-preview errors while still typing MUST NEVER wipe the expression!
+        // 1 ÷ 0.5 = 2 (transient DIVIDE_BY_ZERO after '0')
+        val hDivDec = Harness()
+        hDivDec.digits("1/0.5=")
+        assertEquals("2", hDivDec.canonicalResult())
+
+        // ln(0.5) (transient OUT_OF_DOMAIN after '0')
+        var sLn = CalculatorInputReducer.State()
+        sLn = CalculatorInputReducer.onFunction(sLn, com.example.domain.math.MathFunc.LN, gen)
+        sLn = CalculatorInputReducer.onDigit(sLn, "0", gen)
+        assertTrue(sLn.liveResult is EvalResult.Error)
+        sLn = CalculatorInputReducer.onDecimalPoint(sLn, gen)
+        sLn = CalculatorInputReducer.onDigit(sLn, "5", gen)
+        assertTrue("ln(0.5) must stay intact and evaluate", sLn.liveResult is EvalResult.Success)
+        assertEquals(3, sLn.tokens.size)
+
+        // tan(90.5) (transient DOMAIN_ERROR after '90')
+        var sTan = CalculatorInputReducer.State()
+        sTan = CalculatorInputReducer.onFunction(sTan, com.example.domain.math.MathFunc.TAN, gen)
+        sTan = CalculatorInputReducer.onDigit(sTan, "9", gen)
+        sTan = CalculatorInputReducer.onDigit(sTan, "0", gen)
+        assertTrue(sTan.liveResult is EvalResult.Error)
+        sTan = CalculatorInputReducer.onDecimalPoint(sTan, gen)
+        sTan = CalculatorInputReducer.onDigit(sTan, "5", gen)
+        assertTrue("tan(90.5) must stay intact and evaluate", sTan.liveResult is EvalResult.Success)
+
+        // √(-4 + 20) = 4 (transient OUT_OF_DOMAIN after '-4' and '+')
+        var sSqrtSum = CalculatorInputReducer.State()
+        sSqrtSum = CalculatorInputReducer.onFunction(sSqrtSum, com.example.domain.math.MathFunc.SQRT, gen)
+        sSqrtSum = CalculatorInputReducer.onOperator(sSqrtSum, MathOp.SUB, gen)
+        sSqrtSum = CalculatorInputReducer.onDigit(sSqrtSum, "4", gen)
+        sSqrtSum = CalculatorInputReducer.onOperator(sSqrtSum, MathOp.ADD, gen)
+        assertTrue(sSqrtSum.liveResult is EvalResult.Error)
+        sSqrtSum = CalculatorInputReducer.onDigit(sSqrtSum, "2", gen)
+        sSqrtSum = CalculatorInputReducer.onDigit(sSqrtSum, "0", gen)
+        assertEquals("4", (sSqrtSum.liveResult as EvalResult.Success).canonical)
+
+        // cos⁻¹(2 ÷ 4) = 60 (transient OUT_OF_DOMAIN after '2' and '÷')
+        var sAcosDiv = CalculatorInputReducer.State()
+        sAcosDiv = CalculatorInputReducer.onFunction(sAcosDiv, com.example.domain.math.MathFunc.ACOS, gen)
+        sAcosDiv = CalculatorInputReducer.onDigit(sAcosDiv, "2", gen)
+        sAcosDiv = CalculatorInputReducer.onOperator(sAcosDiv, MathOp.DIV, gen)
+        assertTrue(sAcosDiv.liveResult is EvalResult.Error)
+        sAcosDiv = CalculatorInputReducer.onDigit(sAcosDiv, "4", gen)
+        assertEquals("60", (sAcosDiv.liveResult as EvalResult.Success).canonical)
+
+        // 1 ÷ (5 - 5)^0 = 1 (operator after closed error does not wipe)
+        var sPowZero = CalculatorInputReducer.State()
+        sPowZero = CalculatorInputReducer.onDigit(sPowZero, "1", gen)
+        sPowZero = CalculatorInputReducer.onOperator(sPowZero, MathOp.DIV, gen)
+        sPowZero = CalculatorInputReducer.onParenthesis(sPowZero, gen)
+        sPowZero = CalculatorInputReducer.onDigit(sPowZero, "5", gen)
+        sPowZero = CalculatorInputReducer.onOperator(sPowZero, MathOp.SUB, gen)
+        sPowZero = CalculatorInputReducer.onDigit(sPowZero, "5", gen)
+        sPowZero = CalculatorInputReducer.onParenthesis(sPowZero, gen)
+        assertTrue(sPowZero.liveResult is EvalResult.Error)
+        sPowZero = CalculatorInputReducer.onOperator(sPowZero, MathOp.POW, gen)
+        sPowZero = CalculatorInputReducer.onDigit(sPowZero, "0", gen)
+        assertEquals("1", (sPowZero.liveResult as EvalResult.Success).canonical)
     }
 }
 

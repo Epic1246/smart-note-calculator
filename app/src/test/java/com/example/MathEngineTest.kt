@@ -1936,15 +1936,16 @@ class MathEngineTest {
         // Implicit multiplication: 2 sin(30) == 1
         assertEquals("1", evalSci(listOf(num("2"), fn(com.example.domain.math.MathFunc.SIN), paren(true), num("30"), paren(false))).canonical)
 
-        // Domain errors: sqrt(-4), ln(0), asin(2), (-1)!
+        // Out-of-domain errors: sqrt(-4), ln(0), asin(2), (-1)!
         val sqrtNeg = MathEngine.evaluate(listOf(fn(com.example.domain.math.MathFunc.SQRT), paren(true), num("-4"), paren(false)))
-        assertTrue(sqrtNeg is EvalResult.Error && sqrtNeg.code == com.example.domain.math.MathErrorCode.DOMAIN_ERROR)
+        assertTrue(sqrtNeg is EvalResult.Error && sqrtNeg.code == com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN)
+        assertEquals("Tanım aralığı dışı", (sqrtNeg as EvalResult.Error).message)
         val lnZero = MathEngine.evaluate(listOf(fn(com.example.domain.math.MathFunc.LN), paren(true), num("0"), paren(false)))
-        assertTrue(lnZero is EvalResult.Error && lnZero.code == com.example.domain.math.MathErrorCode.DOMAIN_ERROR)
+        assertTrue(lnZero is EvalResult.Error && lnZero.code == com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN)
         val asinTwo = MathEngine.evaluate(listOf(fn(com.example.domain.math.MathFunc.ASIN), paren(true), num("2"), paren(false)))
-        assertTrue(asinTwo is EvalResult.Error && asinTwo.code == com.example.domain.math.MathErrorCode.DOMAIN_ERROR)
+        assertTrue(asinTwo is EvalResult.Error && asinTwo.code == com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN)
         val negFact = MathEngine.evaluate(listOf(num("-1"), op(MathOp.FACTORIAL)))
-        assertTrue(negFact is EvalResult.Error && negFact.code == com.example.domain.math.MathErrorCode.DOMAIN_ERROR)
+        assertTrue(negFact is EvalResult.Error && negFact.code == com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN)
     }
 
     @Test
@@ -2046,6 +2047,98 @@ class MathEngineTest {
         assertTrue("10^500.5 should be ~3.16E+500", powHugeReal.canonical.contains("E+500"))
         assertEquals("1", evalSci(listOf(fn(com.example.domain.math.MathFunc.TANH), paren(true), num("1E500"), paren(false))).canonical)
         assertEquals("90", evalSci(listOf(fn(com.example.domain.math.MathFunc.ATAN), paren(true), num("1E500"), paren(false)), com.example.domain.math.AngleMode.DEG).canonical)
+    }
+
+    @Test
+    fun outOfDomainErrorsAreDistinctFromUndefinedAsymptotesAndScientificRegressionsHold() {
+        fun fn(f: com.example.domain.math.MathFunc, id: Long = 10L) = ExprToken.FunctionToken(id = id, func = f)
+        fun cst(c: com.example.domain.math.MathConst, id: Long = 20L) = ExprToken.ConstantToken(id = id, constant = c)
+        fun assertOutOfDomain(tokens: List<ExprToken>) {
+            val res = MathEngine.evaluate(tokens, allowIncompletePreview = false)
+            assertTrue("Expected OUT_OF_DOMAIN Error, got $res", res is EvalResult.Error)
+            val err = res as EvalResult.Error
+            assertEquals(com.example.domain.math.MathErrorCode.OUT_OF_DOMAIN, err.code)
+            assertEquals("Tanım aralığı dışı", err.message)
+        }
+        fun assertUndefined(tokens: List<ExprToken>, mode: com.example.domain.math.AngleMode = com.example.domain.math.AngleMode.DEG) {
+            val res = MathEngine.evaluate(tokens, allowIncompletePreview = false, angleMode = mode)
+            assertTrue("Expected DOMAIN_ERROR, got $res", res is EvalResult.Error)
+            val err = res as EvalResult.Error
+            assertEquals(com.example.domain.math.MathErrorCode.DOMAIN_ERROR, err.code)
+            assertEquals("Tanımsız işlem", err.message)
+        }
+
+        // Asymptotes / undefined points stay "Tanımsız işlem"
+        assertUndefined(listOf(fn(com.example.domain.math.MathFunc.TAN), paren(true), num("90"), paren(false)))
+        assertUndefined(listOf(fn(com.example.domain.math.MathFunc.TAN), paren(true), num("270"), paren(false)))
+        assertUndefined(
+            listOf(fn(com.example.domain.math.MathFunc.TAN), paren(true), cst(com.example.domain.math.MathConst.PI), op(MathOp.DIV), num("2"), paren(false)),
+            com.example.domain.math.AngleMode.RAD
+        )
+        assertUndefined(listOf(num("0"), op(MathOp.NTH_ROOT), num("8")))
+
+        // Out-of-domain inputs report "Tanım aralığı dışı"
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.ASIN), paren(true), num("2"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.ACOS), paren(true), num("2"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.SQRT), paren(true), num("-4"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.LOG10), paren(true), num("0"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.LN), paren(true), num("-1"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.LOG2), paren(true), num("0"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.ACOSH), paren(true), num("0.5"), paren(false)))
+        assertOutOfDomain(listOf(fn(com.example.domain.math.MathFunc.ATANH), paren(true), num("1"), paren(false)))
+        assertOutOfDomain(listOf(num("-5"), op(MathOp.FACTORIAL)))
+        assertOutOfDomain(listOf(num("-4"), op(MathOp.POW), num("0.5")))
+        assertOutOfDomain(listOf(num("4"), op(MathOp.NTH_ROOT), num("-16")))
+
+        // Scientific UX spec regression expressions
+        // sin(30) + cos(60) + tan(45) (DEG) == 2
+        assertEquals(
+            "2",
+            (MathEngine.evaluate(
+                listOf(
+                    fn(com.example.domain.math.MathFunc.SIN), paren(true), num("30"), paren(false),
+                    op(MathOp.ADD),
+                    fn(com.example.domain.math.MathFunc.COS), paren(true), num("60"), paren(false),
+                    op(MathOp.ADD),
+                    fn(com.example.domain.math.MathFunc.TAN), paren(true), num("45"), paren(false)
+                ),
+                allowIncompletePreview = false,
+                angleMode = com.example.domain.math.AngleMode.DEG
+            ) as EvalResult.Success).canonical
+        )
+        // √(144) + 5! - 2^6 == 68
+        assertEquals(
+            "68",
+            (MathEngine.evaluate(
+                listOf(
+                    fn(com.example.domain.math.MathFunc.SQRT), paren(true), num("144"), paren(false),
+                    op(MathOp.ADD), num("5"), op(MathOp.FACTORIAL),
+                    op(MathOp.SUB), num("2"), op(MathOp.POW), num("6")
+                ),
+                allowIncompletePreview = false
+            ) as EvalResult.Success).canonical
+        )
+        // cos(π) + sin(π/2) + (3! × 4) ÷ 8 (RAD) == 3
+        assertEquals(
+            "3",
+            (MathEngine.evaluate(
+                listOf(
+                    fn(com.example.domain.math.MathFunc.COS), paren(true), cst(com.example.domain.math.MathConst.PI), paren(false),
+                    op(MathOp.ADD),
+                    fn(com.example.domain.math.MathFunc.SIN), paren(true), cst(com.example.domain.math.MathConst.PI), op(MathOp.DIV), num("2"), paren(false),
+                    op(MathOp.ADD),
+                    paren(true), num("3"), op(MathOp.FACTORIAL), op(MathOp.MUL), num("4"), paren(false),
+                    op(MathOp.DIV), num("8")
+                ),
+                allowIncompletePreview = false,
+                angleMode = com.example.domain.math.AngleMode.RAD
+            ) as EvalResult.Success).canonical
+        )
+        // 100! == 9.332621544E+157
+        assertEquals(
+            "9.332621544E+157",
+            (MathEngine.evaluate(listOf(num("100"), op(MathOp.FACTORIAL)), allowIncompletePreview = false) as EvalResult.Success).canonical
+        )
     }
 }
 

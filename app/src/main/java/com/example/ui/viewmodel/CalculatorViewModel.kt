@@ -1406,6 +1406,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         tokens = tokens,
         liveResult = liveResult,
         justEvaluated = justEvaluated,
+        justFailedEquals = justFailedEquals,
         cursor = cursor,
         angleMode = angleMode
     )
@@ -1414,9 +1415,13 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         tokens = reduced.tokens,
         liveResult = reduced.liveResult,
         justEvaluated = reduced.justEvaluated,
+        justFailedEquals = reduced.justFailedEquals,
         cursor = reduced.cursor,
         angleMode = reduced.angleMode
     )
+
+    private fun willResetExpressionOnFreshInput(state: CalculatorUiState = _uiState.value): Boolean =
+        CalculatorInputReducer.shouldResetOnFreshInput(state.toReducerState())
 
     private fun startFreshSession() {
         currentSessionId = sessionIdGen.getAndIncrement()
@@ -1556,7 +1561,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onDigit(digit: String) {
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         _uiState.update { state ->
@@ -1568,7 +1573,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun onDecimalPoint() {
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         _uiState.update { state ->
@@ -1586,14 +1591,18 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
         _uiState.update { state ->
             state.applyReducerState(CalculatorInputReducer.onOperator(state.toReducerState(), op, ::nextId))
-                .copy(editingNoteTokenId = null, detailTokenId = null)
+                .copy(
+                    isSecondMode = if (op.usesSecondMode) false else state.isSecondMode,
+                    editingNoteTokenId = null,
+                    detailTokenId = null
+                )
         }
         persistCalculatorDraft()
         syncActiveSessionIfLinked(_uiState.value.tokens)
     }
 
     fun onParenthesis() {
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         _uiState.update { state ->
@@ -1675,12 +1684,17 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onScientificFunction(func: MathFunc) {
         flushPendingLabelArchive()
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         _uiState.update { state ->
             state.applyReducerState(CalculatorInputReducer.onFunction(state.toReducerState(), func, ::nextId))
-                .copy(editingNoteTokenId = null, detailTokenId = null)
+                .copy(
+                    isSecondMode = if (func.usesSecondMode) false else state.isSecondMode,
+                    isHypMode = if (func.usesHypMode) false else state.isHypMode,
+                    editingNoteTokenId = null,
+                    detailTokenId = null
+                )
         }
         persistCalculatorDraft()
         syncActiveSessionIfLinked(_uiState.value.tokens)
@@ -1688,7 +1702,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onConstant(constant: MathConst) {
         flushPendingLabelArchive()
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         _uiState.update { state ->
@@ -1701,7 +1715,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onAns() {
         flushPendingLabelArchive()
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         val ansCanon = lastAnswerCanonical.ifBlank { "0" }
@@ -1723,7 +1737,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onRand() {
         flushPendingLabelArchive()
-        if (_uiState.value.justEvaluated && _uiState.value.cursor == null) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         val randVal = kotlin.random.Random.nextDouble()
@@ -1738,7 +1752,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     rawCanonical = randCanon,
                     nextId = ::nextId
                 )
-            ).copy(editingNoteTokenId = null, detailTokenId = null)
+            ).copy(
+                isSecondMode = false,
+                editingNoteTokenId = null,
+                detailTokenId = null
+            )
         }
         persistCalculatorDraft()
         syncActiveSessionIfLinked(_uiState.value.tokens)
@@ -1759,7 +1777,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             )
             workspacePreferences.saveClearedSnapshot(current.tokens, current.justEvaluated)
         } else {
-            // Pressing C when no numbers are on screen also clears Ans memory so MEM / active modes cancel cleanly
+            // Pressing C when no numbers are on screen also clears Ans memory while preserving DEG/RAD
             lastAnswerCanonical = "0"
             lastAnswerExact = null
             lastAnswerRational = null
@@ -1767,7 +1785,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
         startFreshSession()
         _uiState.update {
-            it.applyReducerState(CalculatorInputReducer.onClearAll(AngleMode.DEG)).copy(
+            it.applyReducerState(CalculatorInputReducer.onClearAll(it.angleMode)).copy(
                 isSecondMode = false,
                 isHypMode = false,
                 hasAnsMemory = if (wasEmpty) false else it.hasAnsMemory,
@@ -1839,7 +1857,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 persistCalculatorDraft(immediate = true)
             }
             is CalculatorInputReducer.EqualsOutcome.Failed -> {
-                _uiState.update { it.copy(liveResult = outcome.error) }
+                _uiState.update { it.applyReducerState(outcome.newState) }
             }
             CalculatorInputReducer.EqualsOutcome.Ignored -> Unit
         }
@@ -2172,7 +2190,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         detail: String = "",
         bannerMessage: String? = null
     ) {
-        if (_uiState.value.justEvaluated) {
+        if (willResetExpressionOnFreshInput()) {
             startFreshSession()
         }
         var rejected = false
@@ -2814,7 +2832,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         return state.copy(
             tokens = tokens,
             liveResult = result,
-            justEvaluated = justEvaluated
+            justEvaluated = justEvaluated,
+            justFailedEquals = false
         )
     }
 

@@ -77,6 +77,7 @@
     <string name="error_unclosed_parenthesis">Unclosed parenthesis</string>
     <string name="error_unexpected_operator">Unexpected operator</string>
     <string name="error_domain">Undefined operation</string>
+    <string name="error_out_of_domain">Out of domain</string>
     <string name="cd_scientific_mode">Scientific keypad</string>
     <string name="cd_standard_mode">Standard keypad</string>
     <string name="error_prop_a_zero">A cannot be 0</string>

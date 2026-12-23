@@ -23,6 +23,8 @@ class LocaleResourcesTest {
         assertEquals("Calculator", context.getString(R.string.app_name))
         assertEquals("History Ledger", context.getString(R.string.history_title))
         assertEquals("Cannot divide by zero", context.getString(R.string.error_divide_by_zero))
+        assertEquals("Undefined operation", context.getString(R.string.error_domain))
+        assertEquals("Out of domain", context.getString(R.string.error_out_of_domain))
         assertEquals("Direct Ratio", context.getString(R.string.math_prop_direct))
         assertTrue(context.getString(R.string.status_export_saved).contains("Documents/NoteCalculator_History.txt"))
     }
@@ -35,6 +37,8 @@ class LocaleResourcesTest {
         assertEquals("Hesap Makinesi", context.getString(R.string.app_name))
         assertEquals("Hesap Defteri", context.getString(R.string.history_title))
         assertEquals("Sıfıra bölünemez", context.getString(R.string.error_divide_by_zero))
+        assertEquals("Tanımsız işlem", context.getString(R.string.error_domain))
+        assertEquals("Tanım aralığı dışı", context.getString(R.string.error_out_of_domain))
         assertEquals("Doğru Orantı", context.getString(R.string.math_prop_direct))
         assertTrue(context.getString(R.string.status_export_saved).contains("Documents/NotluHesap_Gecmis.txt"))
     }

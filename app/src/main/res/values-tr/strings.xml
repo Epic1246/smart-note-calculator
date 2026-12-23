@@ -77,6 +77,7 @@
     <string name="error_unclosed_parenthesis">Kapanmamış parantez</string>
     <string name="error_unexpected_operator">Beklenmeyen operatör</string>
     <string name="error_domain">Tanımsız işlem</string>
+    <string name="error_out_of_domain">Tanım aralığı dışı</string>
     <string name="cd_scientific_mode">Bilimsel tuş takımı</string>
     <string name="cd_standard_mode">Standart tuş takımı</string>
     <string name="error_prop_a_zero">A değeri 0 olamaz</string>

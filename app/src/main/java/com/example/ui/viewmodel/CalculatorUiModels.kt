@@ -264,6 +264,7 @@ data class CalculatorUiState(
     val tokens: List<ExprToken> = emptyList(),
     val liveResult: EvalResult = EvalResult.Empty,
     val justEvaluated: Boolean = false,
+    val justFailedEquals: Boolean = false,
     val cursor: ExprCursor? = null,
     val canUndoClear: Boolean = false,
     val layoutMode: DisplayLayoutMode = DisplayLayoutMode.SMART_FLOW,

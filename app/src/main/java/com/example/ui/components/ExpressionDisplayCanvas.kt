@@ -1296,6 +1296,7 @@ fun ExpressionDisplayCanvas(
                                     MathErrorCode.UNCLOSED_PARENTHESIS -> R.string.error_unclosed_parenthesis
                                     MathErrorCode.UNEXPECTED_OPERATOR -> R.string.error_unexpected_operator
                                     MathErrorCode.DOMAIN_ERROR -> R.string.error_domain
+                                    MathErrorCode.OUT_OF_DOMAIN -> R.string.error_out_of_domain
                                     MathErrorCode.INVALID_EXPRESSION -> R.string.error_invalid_expression
                                 }
                             )

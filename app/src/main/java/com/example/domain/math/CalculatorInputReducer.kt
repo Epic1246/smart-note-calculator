@@ -29,6 +29,7 @@ object CalculatorInputReducer {
         val tokens: List<ExprToken> = emptyList(),
         val liveResult: EvalResult = EvalResult.Empty,
         val justEvaluated: Boolean = false,
+        val justFailedEquals: Boolean = false,
         val cursor: ExprCursor? = null,
         val angleMode: AngleMode = AngleMode.DEG
     )
@@ -41,16 +42,43 @@ object CalculatorInputReducer {
             val shouldRecordHistory: Boolean
         ) : EqualsOutcome()
 
-        data class Failed(val error: EvalResult.Error) : EqualsOutcome()
+        data class Failed(
+            val error: EvalResult.Error,
+            val newState: State
+        ) : EqualsOutcome()
+
         data object Ignored : EqualsOutcome()
+    }
+
+    /**
+     * Returns true when pressing a fresh value/function/parenthesis key at the end of the display
+     * should replace the current expression instead of appending onto it.
+     */
+    fun shouldResetOnFreshInput(state: State): Boolean =
+        (state.justEvaluated && state.cursor == null) || shouldResetOnError(state)
+
+    private fun shouldResetOnError(state: State): Boolean {
+        if (state.cursor != null) return false
+        if (state.justFailedEquals) return true
+        if (state.liveResult is EvalResult.Error) {
+            val last = state.tokens.lastOrNull()
+            // Auto-reset on live-preview errors only when sealed by a closing ')' or postfix op
+            // (e.g. `sin⁻¹(2)`, `(-1)!`), never while typing in-progress operands like `1 ÷ 0.5`, `ln(0.5)`, `tan(90.5)`, or `√(-4 + 20)`.
+            return (last is ExprToken.ParenToken && !last.isOpen) ||
+                (last is ExprToken.OperatorToken && last.op.isPostfix)
+        }
+        return false
     }
 
     fun setAngleMode(state: State, angleMode: AngleMode): State {
         if (state.angleMode == angleMode) return state
-        return recompute(
+        val result = MathEngine.evaluate(state.tokens, allowIncompletePreview = true, angleMode = angleMode)
+        return State(
             tokens = state.tokens,
+            liveResult = result,
             justEvaluated = state.justEvaluated,
-            cursor = state.cursor,
+            justFailedEquals = state.justFailedEquals && result is EvalResult.Error,
+            cursor = resolveCursorOrNull(state.tokens, state.cursor),
             angleMode = angleMode
         )
     }
@@ -68,6 +96,17 @@ object CalculatorInputReducer {
                 ExprToken.ParenToken(id = nextId(), isOpen = false)
             )
             return recompute(wrapped, justEvaluated = false, cursor = null, angleMode = state.angleMode)
+        }
+        if (shouldResetOnError(state)) {
+            return recompute(
+                listOf(
+                    ExprToken.FunctionToken(id = nextId(), func = func),
+                    ExprToken.ParenToken(id = nextId(), isOpen = true)
+                ),
+                justEvaluated = false,
+                cursor = null,
+                angleMode = state.angleMode
+            )
         }
 
         val currentTokens = state.tokens.toMutableList()
@@ -105,7 +144,7 @@ object CalculatorInputReducer {
      * Inserts a symbolic mathematical constant (`π` or `e`) at the cursor position.
      */
     fun onConstant(state: State, constant: MathConst, nextId: () -> Long): State {
-        if (state.justEvaluated && state.cursor == null) {
+        if (shouldResetOnFreshInput(state)) {
             return recompute(
                 listOf(ExprToken.ConstantToken(id = nextId(), constant = constant)),
                 justEvaluated = false,
@@ -148,14 +187,15 @@ object CalculatorInputReducer {
         val resolved = resolveCursorOrNull(state.tokens, cursor)
         return state.copy(
             cursor = resolved,
-            justEvaluated = if (cursor != null) false else state.justEvaluated
+            justEvaluated = if (cursor != null) false else state.justEvaluated,
+            justFailedEquals = if (cursor != null) false else state.justFailedEquals
         )
     }
 
     fun onDigit(state: State, digit: String, nextId: () -> Long): State {
         if (digit.length != 1 || digit[0] !in '0'..'9') return state
 
-        if (state.justEvaluated && state.cursor == null) {
+        if (shouldResetOnFreshInput(state)) {
             return recompute(
                 listOf(ExprToken.NumberToken(id = nextId(), rawValue = digit)),
                 justEvaluated = false,
@@ -233,7 +273,7 @@ object CalculatorInputReducer {
     }
 
     fun onDecimalPoint(state: State, nextId: () -> Long): State {
-        if (state.justEvaluated && state.cursor == null) {
+        if (shouldResetOnFreshInput(state)) {
             return recompute(
                 listOf(ExprToken.NumberToken(id = nextId(), rawValue = "0.")),
                 justEvaluated = false,
@@ -372,7 +412,7 @@ object CalculatorInputReducer {
     }
 
     fun onParenthesis(state: State, nextId: () -> Long): State {
-        if (state.justEvaluated && state.cursor == null) {
+        if (shouldResetOnFreshInput(state)) {
             return recompute(
                 listOf(ExprToken.ParenToken(id = nextId(), isOpen = true)),
                 justEvaluated = false,
@@ -692,7 +732,22 @@ object CalculatorInputReducer {
         )
         return when (strictEval) {
             is EvalResult.Success -> {
-                val snapshotTokens = state.tokens
+                var openBalance = 0
+                for (token in state.tokens) {
+                    if (token is ExprToken.ParenToken) {
+                        if (token.isOpen) openBalance++ else openBalance--
+                    }
+                }
+                val snapshotTokens = if (openBalance > 0) {
+                    buildList(state.tokens.size + openBalance) {
+                        addAll(state.tokens)
+                        repeat(openBalance) {
+                            add(ExprToken.ParenToken(id = nextId(), isOpen = false))
+                        }
+                    }
+                } else {
+                    state.tokens
+                }
                 val canonical = strictEval.canonical
                 val hasMultiPartOrNote = snapshotTokens.size > 1 ||
                     snapshotTokens.filterIsInstance<ExprToken.NumberToken>().any {
@@ -717,6 +772,7 @@ object CalculatorInputReducer {
                         tokens = listOf(resultToken),
                         liveResult = strictEval,
                         justEvaluated = true,
+                        justFailedEquals = false,
                         cursor = null,
                         angleMode = state.angleMode
                     ),
@@ -725,7 +781,15 @@ object CalculatorInputReducer {
                     shouldRecordHistory = !state.justEvaluated
                 )
             }
-            is EvalResult.Error -> EqualsOutcome.Failed(strictEval)
+            is EvalResult.Error -> EqualsOutcome.Failed(
+                error = strictEval,
+                newState = state.copy(
+                    liveResult = strictEval,
+                    justEvaluated = false,
+                    justFailedEquals = true,
+                    cursor = null
+                )
+            )
             EvalResult.Empty -> EqualsOutcome.Ignored
         }
     }
@@ -739,13 +803,14 @@ object CalculatorInputReducer {
     ): State? {
         val safeCanonical = NumberFormatter.sanitizeToCanonical(rawCanonical) ?: return null
 
-        val currentTokens = if (state.justEvaluated && state.cursor == null) {
+        val replaceAll = shouldResetOnFreshInput(state)
+        val currentTokens = if (replaceAll) {
             mutableListOf()
         } else {
             state.tokens.toMutableList()
         }
 
-        val effective = resolveCursor(currentTokens, if (state.justEvaluated && state.cursor == null) null else state.cursor)
+        val effective = resolveCursor(currentTokens, if (replaceAll) null else state.cursor)
         val insertPos = when (effective) {
             is ExprCursor.Between -> effective.index.coerceIn(0, currentTokens.size)
             is ExprCursor.InNumber -> {
@@ -841,7 +906,7 @@ object CalculatorInputReducer {
             exactRational = exactRational,
             isApproximate = isApproximate
         )
-        if (state.justEvaluated && state.cursor == null) {
+        if (shouldResetOnFreshInput(state)) {
             return recompute(listOf(numToken), justEvaluated = false, cursor = null, angleMode = state.angleMode)
         }
         val currentTokens = state.tokens.toMutableList()
@@ -1368,6 +1433,7 @@ object CalculatorInputReducer {
             tokens = tokens,
             liveResult = result,
             justEvaluated = justEvaluated,
+            justFailedEquals = false,
             cursor = resolveCursorOrNull(tokens, cursor),
             angleMode = angleMode
         )
