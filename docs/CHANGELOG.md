@@ -1,5 +1,8 @@
 # Changelog
 
+## v2.1.8
+- **Scientific Mode UX & Error Clarity:** Balanced unclosed parentheses in `=` history snapshots and result notes while rejecting empty open parentheses; added safe post-error recovery on fresh inputs without disrupting live mid-typing (`1 ÷ 0.5`, `ln(0.5)`, `tan(90.5)`, `√(-4 + 20)`); preserved `DEG`/`RAD` angle mode across `C` clears; added one-shot auto-reset for consumed `2nd` and `hyp` modifiers; and separated out-of-domain errors (`Out of domain` / `Tanım aralığı dışı`) from undefined asymptotes (`Undefined operation` / `Tanımsız işlem`).
+
 ## v2.1.3
 - **Updated App Launcher Icon:** Replaced the launcher icon with the new spiral-notebook artwork on a crisp `#FFFFFF` background, generating single-pass Lanczos-downsampled density-exact adaptive foregrounds (`mipmap-mdpi` through `mipmap-xxxhdpi`, `108px`–`432px`) and matching square & circular legacy icons framed cleanly for both square/squircle and round launcher masks.
 

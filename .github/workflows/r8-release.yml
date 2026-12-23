@@ -86,7 +86,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER_TAG="${GITHUB_REF#refs/tags/}"
           else
-            VER_TAG="v2.1.7"
+            VER_TAG="v2.1.8"
           fi
           echo "VER_TAG=${VER_TAG}" >> "$GITHUB_ENV"
 
