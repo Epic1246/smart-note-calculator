@@ -59,7 +59,3 @@
 - **Hardened &amp; Offline:** Atomic Room transactions, 11 JVM unit test suites, R8 Full Mode, zero network permissions, and Android 15/16 16 KB page-size alignment.
 
 ---
-
-> Locally, `:app:assembleRelease` produces an unsigned R8 Full Mode APK unless the signing environment variables in [docs/RELEASE_BUILD.md](docs/RELEASE_BUILD.md) are configured.
-
-[Architecture](docs/ARCHITECTURE.md) · [Design System](docs/DESIGN_SYSTEM.md) · [Release &amp; Signing](docs/RELEASE_BUILD.md) · [Changelog](docs/CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [License (GPLv3)](LICENSE)
