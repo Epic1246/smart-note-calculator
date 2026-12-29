@@ -60,16 +60,6 @@
 
 ---
 
-## Build
-
-Requires **JDK 21** and the **Android SDK** (Compile SDK 36).
-
-```bash
-./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleDebug
-./gradlew :app:assembleRelease
-```
-
 > Locally, `:app:assembleRelease` produces an unsigned R8 Full Mode APK unless the signing environment variables in [docs/RELEASE_BUILD.md](docs/RELEASE_BUILD.md) are configured.
 
 [Architecture](docs/ARCHITECTURE.md) · [Design System](docs/DESIGN_SYSTEM.md) · [Release &amp; Signing](docs/RELEASE_BUILD.md) · [Changelog](docs/CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [License (GPLv3)](LICENSE)
